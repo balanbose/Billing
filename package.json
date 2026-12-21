@@ -1,0 +1,12 @@
+{
+  "name": "ice-cream-pos",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test:billing": "npm --workspace @ice-cream-pos/billing-core test"
+  }
+}
