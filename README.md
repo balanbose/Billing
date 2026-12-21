@@ -1,6 +1,6 @@
 # Ice Cream POS
 
-Cross-platform, offline-first POS for a multi-branch ice cream shop.
+Cross-platform, offline-first POS for a multi-branch ice cream shop.  
 
 ## Repository layout
 
