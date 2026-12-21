@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Employee, Product, ScreenName } from "@ice-cream-pos/shared-types";
 
 const products: Product[] = [
@@ -21,11 +21,32 @@ interface CartLine {
   quantity: number;
 }
 
+interface ReportData {
+  reportDate: string;
+  dailyMinor: number;
+  dailyBills: number;
+  monthlyMinor: number;
+  branches: { name: string; total_minor: number }[];
+  recent: { bill_number: string; total_minor: number; payment_method: string }[];
+  topProducts: { product_name: string; quantity: number }[];
+}
+
 export default function App() {
   const [screen, setScreen] = useState<ScreenName>("login");
   const [signedIn, setSignedIn] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [notice, setNotice] = useState("");
+  const [report, setReport] = useState<ReportData | null>(null);
+
+  useEffect(() => {
+    fetch("/reports.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(`Report request failed: ${response.status}`);
+        return response.json() as Promise<ReportData>;
+      })
+      .then(setReport)
+      .catch(() => setReport(null));
+  }, []);
 
   const signIn = () => {
     setSignedIn(true);
@@ -116,9 +137,29 @@ export default function App() {
         )}
         {screen === "dashboard" && (
           <section className="page">
-            <h1>Central dashboard</h1><p>Today across all branches</p>
-            <div className="stats"><article><small>Today's sales</small><strong>₹48,250</strong><em>+12.4%</em></article><article><small>Bills</small><strong>186</strong><em>+8.1%</em></article><article><small>Low stock</small><strong>7</strong><em className="warning">Needs attention</em></article></div>
-            <div className="panels"><article><h2>Branch performance</h2>{["Central ₹21,480","Beach Road ₹16,920","Mall ₹9,850"].map((v) => <p className="bar" key={v}><span>{v}</span><i /></p>)}</article><article><h2>Recent bills</h2>{["#10482 · ₹1,280 · Card","#10481 · ₹460 · UPI","#10480 · ₹890 · Cash"].map((v) => <p key={v}>{v}</p>)}</article></div>
+            <h1>Central dashboard</h1>
+            <p>{report ? `SQLite report · ${report.reportDate}` : "Report unavailable"}</p>
+            <div className="stats">
+              <article><small>Today's sales</small><strong>{report ? money(report.dailyMinor) : "—"}</strong><em>Posted sales</em></article>
+              <article><small>Bills</small><strong>{report?.dailyBills ?? "—"}</strong><em>Today</em></article>
+              <article><small>Monthly sales</small><strong>{report ? money(report.monthlyMinor) : "—"}</strong><em>Current month</em></article>
+            </div>
+            <div className="panels">
+              <article>
+                <h2>Branch performance</h2>
+                {report?.branches.map((branch) => <p className="bar" key={branch.name}><span>{branch.name} {money(branch.total_minor)}</span><i /></p>)}
+              </article>
+              <article>
+                <h2>Recent bills</h2>
+                {report?.recent.map((sale) => <p key={sale.bill_number}>{sale.bill_number} · {money(sale.total_minor)} · {sale.payment_method}</p>)}
+              </article>
+            </div>
+            <div className="panels">
+              <article>
+                <h2>Top products</h2>
+                {report?.topProducts.map((product) => <p key={product.product_name}><span>{product.product_name}</span><b> Qty {product.quantity}</b></p>)}
+              </article>
+            </div>
           </section>
         )}
         {screen === "employees" && (

@@ -1,0 +1,65 @@
+{
+  "reportDate": "2026-12-21",
+  "dailyMinor": 276150,
+  "dailyBills": 3,
+  "monthlyMinor": 543375,
+  "branches": [
+    {
+      "name": "Central",
+      "total_minor": 134400
+    },
+    {
+      "name": "Mall",
+      "total_minor": 93450
+    },
+    {
+      "name": "Beach Road",
+      "total_minor": 48300
+    }
+  ],
+  "recent": [
+    {
+      "bill_number": "#10480",
+      "total_minor": 93450,
+      "payment_method": "Cash"
+    },
+    {
+      "bill_number": "#10481",
+      "total_minor": 48300,
+      "payment_method": "UPI"
+    },
+    {
+      "bill_number": "#10482",
+      "total_minor": 134400,
+      "payment_method": "Card"
+    },
+    {
+      "bill_number": "#10478",
+      "total_minor": 117600,
+      "payment_method": "Card"
+    },
+    {
+      "bill_number": "#10479",
+      "total_minor": 78750,
+      "payment_method": "UPI"
+    }
+  ],
+  "topProducts": [
+    {
+      "product_name": "Classic Cone",
+      "quantity": 12
+    },
+    {
+      "product_name": "Mint Scoop",
+      "quantity": 5
+    },
+    {
+      "product_name": "Chocolate Cup",
+      "quantity": 5
+    },
+    {
+      "product_name": "Berry Sundae",
+      "quantity": 4
+    }
+  ]
+}
