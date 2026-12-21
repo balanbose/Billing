@@ -1,17 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Employee, Product, ScreenName } from "@ice-cream-pos/shared-types";
+import type { Product, ScreenName } from "@ice-cream-pos/shared-types";
 
 const products: Product[] = [
   { id: "1", name: "Classic Cone", flavour: "Vanilla", priceMinor: 8000, icon: "🍦" },
   { id: "2", name: "Chocolate Cup", flavour: "Chocolate", priceMinor: 9500, icon: "🍫" },
   { id: "3", name: "Berry Sundae", flavour: "Strawberry", priceMinor: 12000, icon: "🍓" },
   { id: "4", name: "Mint Scoop", flavour: "Mint", priceMinor: 8500, icon: "🌿" },
-];
-
-const employees: Employee[] = [
-  { id: "1", name: "Asha Kumar", role: "Cashier", branch: "Central", active: true },
-  { id: "2", name: "Ravi Menon", role: "Manager", branch: "Central", active: true },
-  { id: "3", name: "Leena Paul", role: "Cashier", branch: "Beach Road", active: false },
 ];
 
 const money = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
@@ -31,12 +25,36 @@ interface ReportData {
   topProducts: { product_name: string; quantity: number }[];
 }
 
+interface WebEmployee {
+  id: number;
+  employeeId: string;
+  name: string;
+  role: "Admin" | "Manager" | "Cashier";
+  branch: string;
+  active: boolean;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<ScreenName>("login");
   const [signedIn, setSignedIn] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [notice, setNotice] = useState("");
   const [report, setReport] = useState<ReportData | null>(null);
+  const [employees, setEmployees] = useState<WebEmployee[]>([]);
+  const [loginEmployeeId, setLoginEmployeeId] = useState("EMP-102");
+  const [loginPassword, setLoginPassword] = useState("password");
+  const [loginError, setLoginError] = useState("");
+  const [showAddEmployee, setShowAddEmployee] = useState(false);
+  const [resetEmployee, setResetEmployee] = useState<WebEmployee | null>(null);
+  const [showSelfPasswordReset, setShowSelfPasswordReset] = useState(false);
+  const [employeeNotice, setEmployeeNotice] = useState("");
+
+  const loadEmployees = () => {
+    fetch("/api/employees")
+      .then((response) => response.json())
+      .then((data: WebEmployee[]) => setEmployees(data))
+      .catch(() => setEmployees([]));
+  };
 
   useEffect(() => {
     fetch("/reports.json")
@@ -46,9 +64,21 @@ export default function App() {
       })
       .then(setReport)
       .catch(() => setReport(null));
+    loadEmployees();
   }, []);
 
-  const signIn = () => {
+  const signIn = async () => {
+    setLoginError("");
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId: loginEmployeeId, password: loginPassword }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setLoginError(data.error || "Login failed.");
+      return;
+    }
     setSignedIn(true);
     setScreen("billing");
   };
@@ -60,11 +90,18 @@ export default function App() {
           <div className="brand-mark">MG</div>
           <h1>My Green Basket</h1>
           <p>Ice Cream POS</p>
-          <label>Employee ID<input defaultValue="EMP-102" /></label>
-          <label>Password<input type="password" defaultValue="password" /></label>
+          <label>Employee ID<input value={loginEmployeeId} onChange={(event) => setLoginEmployeeId(event.target.value)} /></label>
+          <label>Password<input type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} /></label>
           <label>Branch<select defaultValue="Central"><option>Central</option><option>Beach Road</option></select></label>
+          {loginError && <p className="form-error">{loginError}</p>}
           <button className="primary" onClick={signIn}>Sign in</button>
+          <button type="button" className="forgot-button" onClick={() => setShowSelfPasswordReset(true)}>Reset password</button>
           <small>Secure employee access</small>
+          {showSelfPasswordReset && <SelfPasswordResetModal
+            defaultEmployeeId={loginEmployeeId}
+            onClose={() => setShowSelfPasswordReset(false)}
+            onSaved={() => { setShowSelfPasswordReset(false); setLoginError("Password reset. Sign in with your new password."); }}
+          />}
         </section>
       </main>
     );
@@ -164,11 +201,130 @@ export default function App() {
         )}
         {screen === "employees" && (
           <section className="page">
-            <div className="page-heading"><div><h1>Employees & roles</h1><p>Manage access by branch and role</p></div><button className="primary" onClick={() => setNotice("Add employee form opened")}>Add employee</button></div>
-            <div className="table"><div className="table-head"><b>Employee</b><b>Role</b><b>Branch</b><b>Status</b></div>{employees.map((employee) => <div className="table-row" key={employee.id}><span>{employee.name}</span><span>{employee.role}</span><span>{employee.branch}</span><span className={employee.active ? "status active" : "status"}>{employee.active ? "Active" : "Inactive"}</span></div>)}</div>
+            <div className="page-heading"><div><h1>Employees & roles</h1><p>Manage access by branch and role</p></div><button className="primary" onClick={() => setShowAddEmployee(true)}>Add employee</button></div>
+            {employeeNotice && <div className="employee-notice">{employeeNotice}</div>}
+            <div className="table employee-table">
+              <div className="table-head"><b>Employee</b><b>Role</b><b>Branch</b><b>Status</b><b>Action</b></div>
+              {employees.map((employee) => (
+                <div className="table-row employee-row" key={employee.id}>
+                  <span>{employee.name}<small>{employee.employeeId}</small></span>
+                  <span>{employee.role}</span>
+                  <span>{employee.branch}</span>
+                  <span className={employee.active ? "status active" : "status"}>{employee.active ? "Active" : "Inactive"}</span>
+                  <button className="text-button" onClick={() => setResetEmployee(employee)}>Reset password</button>
+                </div>
+              ))}
+            </div>
+            {showAddEmployee && <AddEmployeeModal
+              onClose={() => setShowAddEmployee(false)}
+              onSaved={(message) => { setShowAddEmployee(false); setEmployeeNotice(message); loadEmployees(); }}
+            />}
+            {resetEmployee && <ResetPasswordModal
+              employee={resetEmployee}
+              onClose={() => setResetEmployee(null)}
+              onSaved={(message) => { setResetEmployee(null); setEmployeeNotice(message); }}
+            />}
           </section>
         )}
       </main>
+    </div>
+  );
+}
+
+function AddEmployeeModal({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
+  const [employeeId, setEmployeeId] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<"Admin" | "Manager" | "Cashier">("Cashier");
+  const [branch, setBranch] = useState("Central");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    const response = await fetch("/api/employees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId, name, role, branch, password }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Unable to add employee."); return; }
+    onSaved(`${name} was added and can log in.`);
+  };
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <form className="modal" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
+        <h2>Add employee</h2>
+        <label>Employee ID<input value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required /></label>
+        <label>Name<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
+        <div className="form-grid">
+          <label>Role<select value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option>Cashier</option><option>Manager</option><option>Admin</option></select></label>
+          <label>Branch<select value={branch} onChange={(event) => setBranch(event.target.value)}><option>Central</option><option>Beach Road</option><option>Mall</option></select></label>
+        </div>
+        <label>Initial password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit">Add employee</button></div>
+      </form>
+    </div>
+  );
+}
+
+function ResetPasswordModal({ employee, onClose, onSaved }: { employee: WebEmployee; onClose: () => void; onSaved: (message: string) => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    const response = await fetch(`/api/employees/${employee.id}/password`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Unable to reset password."); return; }
+    onSaved(`Password reset for ${employee.name}.`);
+  };
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <form className="modal" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
+        <h2>Reset password</h2><p>{employee.name} ({employee.employeeId})</p>
+        <label>New password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit">Reset password</button></div>
+      </form>
+    </div>
+  );
+}
+
+function SelfPasswordResetModal({ defaultEmployeeId, onClose, onSaved }: { defaultEmployeeId: string; onClose: () => void; onSaved: () => void }) {
+  const [employeeId, setEmployeeId] = useState(defaultEmployeeId);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [error, setError] = useState("");
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    const response = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId, currentPassword, newPassword }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Unable to reset password."); return; }
+    onSaved();
+  };
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <form className="modal" onSubmit={submit} onMouseDown={(event) => event.stopPropagation()}>
+        <h2>Reset your password</h2>
+        <label>Employee ID<input value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required /></label>
+        <label>Current password<input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
+        <label>New password<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required /></label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit">Reset password</button></div>
+      </form>
     </div>
   );
 }
