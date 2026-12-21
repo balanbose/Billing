@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "My Green Basket POS",
+    "slug": "my-green-basket-pos",
+    "android": { "package": "com.mygreenbasket.pos" },
+    "ios": { "bundleIdentifier": "com.mygreenbasket.pos" }
+  }
+}

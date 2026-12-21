@@ -7,6 +7,9 @@
     "packages/*"
   ],
   "scripts": {
-    "test:billing": "npm --workspace @ice-cream-pos/billing-core test"
+    "test:billing": "npm --workspace @ice-cream-pos/billing-core test",
+    "dev:web": "npm --workspace @ice-cream-pos/web run dev",
+    "build:web": "npm --workspace @ice-cream-pos/web run build",
+    "start:mobile": "npm --workspace @ice-cream-pos/mobile run start"
   }
 }
